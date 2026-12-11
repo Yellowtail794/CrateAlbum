@@ -1,0 +1,25 @@
+name: Build Crate
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile and bundle
+        run: |
+          swiftc -parse-as-library -O -target arm64-apple-macos14.0 $(find . -name "*.swift" ! -name "Package.swift") -o Crate
+          mkdir -p Crate.app/Contents/MacOS
+          cp Crate Crate.app/Contents/MacOS/
+          P=Crate.app/Contents/Info.plist
+          plutil -create xml1 $P
+          plutil -insert CFBundleExecutable -string Crate $P
+          plutil -insert CFBundleIdentifier -string com.kyrese.crate $P
+          plutil -insert CFBundleName -string Crate $P
+          plutil -insert CFBundlePackageType -string APPL $P
+          plutil -insert LSMinimumSystemVersion -string 14.0 $P
+          codesign --force --deep -s - Crate.app
+          ditto -c -k --keepParent Crate.app Crate.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Crate
+          path: Crate.zip
